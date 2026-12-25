@@ -85,7 +85,7 @@ hr{border:0;border-top:1px solid var(--line);margin:13px 0}.hidden{display:none!
 <label>Element type</label><input id="ptype" disabled>
 <div class="btnrow"><button id="duplicateBtn" class="secondary">Duplicate</button><button id="deleteBtn2" class="danger">Delete</button></div>
 </div></div>
-<hr><div><h2>5. Generated TSPL code</h2><label><input type="checkbox" id="fitChk" checked style="width:auto"> Lamba text auto-fit karein</label><textarea id="outCode" readonly></textarea><div class="btnrow"><button id="copyBtn" class="secondary">Copy code</button><button id="exportBtn2">Download .PRN</button></div></div>
+<hr><div><h2>5. Generated TSPL code</h2><label><input type="checkbox" id="fitChk" checked style="width:auto"> Lamba text auto-fit karein</label><label><input type="checkbox" id="xpmlChk" style="width:auto"> BarTender XPML tags jodein</label><textarea id="outCode" readonly></textarea><div class="btnrow"><button id="copyBtn" class="secondary">Copy code</button><button id="exportBtn2">Download .PRN</button></div></div>
 <hr><p class="muted"><b>V3.9:</b> Ghost/off-canvas elements warning + Remove button. Universal bbox inverse se QR/Barcode/Box/Bar/Text round-trip exact. TrueType overflow warning. XPML wrapper auto-added/preserved. Baaki saare V3 features working.</p>
 </section>
 </main>
@@ -456,7 +456,9 @@ function generate(){
 }
 
 function finish(code,h){
-  return ensureXpml(code,h).replace(/(<page\s+quantity=['"]0['"][^>]*><\/xpml>)\r?\n/,'$1').trim();
+  code=ensureXpml(code,h);
+  if(!$('xpmlChk').checked) code=code.replace(/<xpml>.*?<\/xpml>/g,'').split('\n').filter(l=>l.trim()).join('\n');
+  return code+'\n';
 }
 function checkWarnings(){
   const {w:W,h:H}=dims();
@@ -894,7 +896,7 @@ function exportFile(){
 }
 $('exportBtn').onclick=exportFile;$('exportBtn2').onclick=exportFile;
 
-$('fitChk').onchange=()=>render();
+$('fitChk').onchange=$('xpmlChk').onchange=()=>render();
 $('copyBtn').onclick=async()=>{
   try{await navigator.clipboard.writeText($('outCode').value);setStatus('TSPL copied.')}
   catch(e){$('outCode').select();document.execCommand('copy');setStatus('Code selected; Ctrl+C dabayein.')}
