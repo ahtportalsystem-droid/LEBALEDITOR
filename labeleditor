@@ -1,0 +1,909 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TSC Label Studio V3.9 — Drag & Drop</title>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#17212b;--muted:#637181;--line:#dce2e8;--blue:#1769aa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px Arial,sans-serif}
+header{padding:14px 18px;background:#fff;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:19px;margin:0}header small{color:var(--muted)}main{max-width:1450px;margin:auto;padding:14px;display:grid;grid-template-columns:255px minmax(340px,1fr) 290px;gap:12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:13px;min-width:0}.panel h2{font-size:14px;margin:0 0 12px}
+label{display:block;font-size:12px;font-weight:700;margin:9px 0 4px}input,select,textarea{width:100%;border:1px solid #c6d0da;border-radius:6px;padding:8px;background:#fff;color:var(--ink);font:13px Arial}textarea{font:12px/1.4 Consolas,monospace;min-height:150px;resize:vertical}
+button{border:0;border-radius:7px;padding:9px 11px;background:var(--blue);color:#fff;font-weight:700;cursor:pointer;font-size:12px}button.secondary{background:#e9eef3;color:#1b2935}button.danger{background:#b63838}.btnrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.palette{display:grid;grid-template-columns:1fr 1fr;gap:7px}.tool{border:1px solid var(--line);border-radius:8px;padding:12px 6px;text-align:center;background:#fafbfd;cursor:grab;font-weight:700}.tool span{display:block;font-size:22px;margin-bottom:5px}.tool:active{cursor:grabbing}
+.stage-wrap{background:#e9edf2;border:1px solid var(--line);border-radius:8px;min-height:520px;display:flex;align-items:center;justify-content:center;overflow:auto;padding:20px}
+.label-shell{display:grid;grid-template-columns:38px auto;grid-template-rows:24px auto;flex:none}
+.ruler-corner{grid-column:1;grid-row:1;background:#f8fafc;color:var(--muted);font-size:10px;display:flex;align-items:flex-end;justify-content:flex-end;padding:0 3px 2px 0}
+#hRuler{grid-column:2;grid-row:1;display:block;background:#f8fafc}
+#vRuler{grid-column:1;grid-row:2;display:block;background:#f8fafc}
+#stage{grid-column:2;grid-row:2;position:relative;background:#fff;border:0;box-shadow:0 0 0 1px #65717c,0 3px 14px #0002;flex:none;overflow:hidden;touch-action:none}
+.element{position:absolute;white-space:pre;cursor:move;user-select:none;transform-origin:top left;border:1px dashed transparent;padding:1px;line-height:1.1}
+.element.selected{border:1px dashed #0878d1;background:#0878d10d}
+.element .resize{position:absolute;width:9px;height:9px;right:-5px;bottom:-5px;background:#0878d1;border:1px solid white;cursor:nwse-resize}
+.qrbox{display:grid;place-items:center;background:#fff;border:1px solid #111;color:#111;font-size:10px;font-weight:700}
+.barbox{background:#111}.qrbox{box-shadow:inset 0 0 0 1px #111}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:7px}.muted{color:var(--muted);font-size:12px;line-height:1.45}.status{margin-top:8px;font-size:12px;color:#27623b;min-height:16px}
+.detect-badge{margin-top:8px;font-size:12px;color:#27623b;background:#e8f5ec;border:1px solid #bfe0c8;border-radius:6px;padding:6px 8px;display:none}
+.detect-badge.show{display:block}
+.warn-badge{margin-top:6px;font-size:12px;color:#8a4b00;background:#fff4e0;border:1px solid #f0c98a;border-radius:6px;padding:6px 8px;display:none;line-height:1.45}
+.warn-badge.show{display:block}
+.warn-badge button{margin-left:8px;padding:3px 8px;font-size:11px;background:#c26a00;color:#fff}
+hr{border:0;border-top:1px solid var(--line);margin:13px 0}.hidden{display:none!important}
+@media(max-width:1050px){main{grid-template-columns:220px 1fr}.right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+@media(max-width:700px){main{grid-template-columns:1fr}.right{display:block}.stage-wrap{min-height:380px}}
+</style></head>
+<body>
+<header><div><h1>TSC Label Studio V3.9</h1><small>Ghost fix · Auto XPML · Auto size detect · BOX/BAR · Rulers · Arrow keys · Decimal font · Date preview</small></div><div class="btnrow"><button class="secondary" id="newBtn">New label</button><button id="exportBtn">Download TSPL .PRN</button></div></header>
+<main>
+<section class="panel">
+<h2>1. Label setup</h2>
+<div class="grid2"><div><label>Width (mm)</label><input id="lw" type="number" min="5" max="200" step=".1" value="50"></div><div><label>Height (mm)</label><input id="lh" type="number" min="5" max="200" step=".1" value="30"></div></div>
+<div class="grid2"><div><label>Gap (mm)</label><input id="gap" type="number" step=".1" value="3"></div><div><label>Gap offset (mm)</label><input id="gapoff" type="number" step=".1" value="0"></div></div>
+<label>Preview scale</label><select id="zoom"><option value="4">Normal</option><option value="5">Large</option><option value="3">Small</option></select>
+<hr><h2>2. Drag elements onto label</h2>
+<div class="palette">
+<div class="tool" draggable="true" data-kind="text"><span>Ｔ</span>Text</div>
+<div class="tool" draggable="true" data-kind="qr"><span>▦</span>QR Code</div>
+<div class="tool" draggable="true" data-kind="barcode"><span>▥</span>Barcode</div>
+<div class="tool" draggable="true" data-kind="date"><span>▣</span>Date</div>
+<div class="tool" draggable="true" data-kind="line"><span>―</span>Line</div>
+<div class="tool" draggable="true" data-kind="box"><span>□</span>Box</div>
+</div>
+<p class="muted">Element ko drag karke label par chhodein. Arrow keys 0.2 mm (Shift = 1 mm). Delete key element remove karta hai.</p>
+<hr><h2>3. Existing TSPL import</h2>
+<textarea id="importCode" placeholder="Yahan existing TSPL / PRN code paste karein..."></textarea>
+<label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-weight:400;font-size:12px"><input type="checkbox" id="autoImportChk" checked style="width:auto"> Paste par poora code auto-import karein</label>
+<div class="btnrow"><button id="importBtn">Import code & preview</button><button class="secondary" id="sampleBtn">Load sample</button></div>
+<div class="detect-badge" id="detectBadge"></div>
+<div class="warn-badge" id="warnBadge"></div>
+<div class="status" id="status"></div>
+</section>
+
+<section class="panel">
+<h2>Live label canvas <span class="muted">(select / drag / resize / arrow keys)</span></h2>
+<div class="stage-wrap">
+  <div class="label-shell">
+    <div class="ruler-corner">mm</div>
+    <canvas id="hRuler"></canvas>
+    <canvas id="vRuler"></canvas>
+    <div id="stage" aria-label="Label canvas"></div>
+  </div>
+</div>
+<div class="btnrow"><button class="secondary" id="addText">+ Add text</button><button class="secondary" id="addQr">+ Add QR</button><button class="secondary" id="addDate">+ Add date</button><button class="secondary" id="deleteBtn">Delete selected</button></div>
+<p class="muted">Canvas label size ke proportion mein hai. Rulers mm mein hain. Imported BOX / BAR / QRCODE / BARCODE / TEXT sab preview hote hain. Off-canvas / ghost elements warning ke saath pakde jaate hain.</p>
+</section>
+
+<section class="panel right">
+<div><h2>4. Selected element properties</h2><div id="emptyProps" class="muted">Kisi element par click karein. Uski settings yahan khulengi.</div>
+<div id="props" class="hidden">
+<label>Content / data</label><input id="ptext">
+<div class="grid2"><div><label>X (mm)</label><input id="px" type="number" step=".1"></div><div><label>Y (mm)</label><input id="py" type="number" step=".1"></div></div>
+<div class="grid2"><div><label>Width (mm)</label><input id="pw" type="number" step=".1"></div><div><label>Height (mm)</label><input id="ph" type="number" step=".1"></div></div>
+<div class="grid2"><div><label>Font</label><select id="pfont"><option>ROMAN.TTF</option><option>0</option><option>1</option><option>2</option><option>3</option><option>Arial</option></select></div><div><label>Font size</label><input id="psize" type="number" min="0.1" max="999" step="0.1"></div></div>
+<div class="grid2"><div><label>Bold</label><select id="pbold"><option value="0">No</option><option value="1">Yes</option></select></div><div><label>Rotation</label><select id="prot"><option>0</option><option>90</option><option>180</option><option>270</option></select></div></div>
+<label>Element type</label><input id="ptype" disabled>
+<div class="btnrow"><button id="duplicateBtn" class="secondary">Duplicate</button><button id="deleteBtn2" class="danger">Delete</button></div>
+</div></div>
+<hr><div><h2>5. Generated TSPL code</h2><label><input type="checkbox" id="fitChk" checked style="width:auto"> Lamba text auto-fit karein</label><textarea id="outCode" readonly></textarea><div class="btnrow"><button id="copyBtn" class="secondary">Copy code</button><button id="exportBtn2">Download .PRN</button></div></div>
+<hr><p class="muted"><b>V3.9:</b> Ghost/off-canvas elements warning + Remove button. Universal bbox inverse se QR/Barcode/Box/Bar/Text round-trip exact. TrueType overflow warning. XPML wrapper auto-added/preserved. Baaki saare V3 features working.</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const DPM=203/25.4;
+
+const TEXT_RE=/^TEXT\s+(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(?:"([^"]*)"|([^,\s]+))\s*,\s*(\d+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*"((?:[^"]|"")*)"\s*$/i;
+const QR_RE=/^QRCODE\s+(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*([^,]+?)\s*,\s*([\d.]+)\s*,\s*(.*?)\s*,\s*"((?:[^"]|"")*)"\s*$/i;
+const BARCODE_RE=/^BARCODE\s+(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(?:"([^"]*)"|([^,\s]+))\s*,\s*([\d.]+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*"((?:[^"]|"")*)"\s*$/i;
+const BOX_RE=/^BOX\s+(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)(?:\s*,\s*([\d.]+))?\s*$/i;
+const BAR_RE=/^BAR\s+(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*$/i;
+
+const SIZE_RE=/\bSIZE\s+([\d.]+)\s*(?:mm)?\s*,\s*([\d.]+)\s*(?:mm)?/i;
+const GAP_RE=/\bGAP\s+([\d.]+)\s*(?:mm)?\s*,\s*([\d.]+)\s*(?:mm)?/i;
+
+const sample=`SIZE 50 mm, 30 mm
+GAP 3 mm, 0 mm
+DIRECTION 0,0
+REFERENCE 0,0
+OFFSET 0 mm
+SET PEEL OFF
+SET CUTTER OFF
+SET PARTIAL_CUTTER OFF
+SET TEAR ON
+CLS
+BOX 11,12,386,228,1
+TEXT 377,22,"ROMAN.TTF",90,1,6,"ACUTE HARNESS TECHNOLOGY"
+QRCODE 314,162,L,4,A,180,M2,S7,"ACUTE HARNESS TECHNOLOGY"
+TEXT 190,47,"ROMAN.TTF",90,1,8,"DATE: @1"
+BAR 121,46,8,144
+BARCODE 112,41,"128",72,1,90,2,2,"25122026"
+PRINT 1,1`;
+
+let items=[],selected=null,nextId=1,drag=null,resize=null;
+let originalCode='',parsedLineIndexes=new Set();
+let importStats={text:0,qr:0,barcode:0,box:0,bar:0,other:0};
+let lastAutoParsed='',detectTimer=null;
+let offCanvasItems=new Set();
+
+function esc(s){return String(s==null?'':s).replace(/"/g,'""')}
+function unesc(s){return String(s==null?'':s).replace(/""/g,'"')}
+function lws(l){return (l.match(/^\s*/)||[''])[0]}
+function today(){const d=new Date(),p=n=>String(n).padStart(2,'0');return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()}
+function previewText(a){
+  let t=String(a.text==null?'':a.text);
+  if((a.kind==='text'||a.kind==='date') && t.indexOf('@1')>=0) t=t.replace(/@1/g,today());
+  return t;
+}
+function dims(){return {w:Number($('lw').value)||50,h:Number($('lh').value)||30,s:Number($('zoom').value)||4}}
+function setStatus(t){$('status').textContent=t}
+
+/* ---------- XPML wrapper guarantee ---------- */
+function xpmlPitch(h){return (Number(h)||30).toFixed(1)+' mm'}
+function ensureXpml(code,h){
+  const pitch=xpmlPitch(h);
+  let lines=code.split(/\r?\n/);
+  lines=lines.map(l=>l.replace(/(pitch\s*=\s*['"])([^'"]+)(['"])/i,`$1${pitch}$3`));
+  let text=lines.join('\n');
+  const hasHeader=/<xpml>\s*<page\s+quantity\s*=\s*['"]0['"][^>]*>/i.test(text);
+  const hasPage1=/<xpml>\s*<page\s+quantity\s*=\s*['"]1['"][^>]*>/i.test(text);
+  const hasFooter=/<xpml>\s*<\/page>\s*<\/xpml>\s*<xpml>\s*<end\s*\/>\s*<\/xpml>/i.test(text);
+
+  if(!hasHeader){
+    text=`<xpml><page quantity='0' pitch='${pitch}'></xpml>\n`+text;
+  }
+  if(!hasPage1){
+    const tag=`<xpml></page></xpml><xpml><page quantity='1' pitch='${pitch}'></xpml>`;
+    if(/^\s*SET TEAR ON\b/im.test(text)){
+      text=text.replace(/^(\s*SET TEAR ON\b.*)$/im,tag+'\n$1');
+    } else if(/^\s*CLS\b/im.test(text)){
+      text=text.replace(/^(\s*CLS\b.*)$/im,tag+'\n$1');
+    } else if(/^\s*PRINT\b/im.test(text)){
+      text=text.replace(/^(\s*PRINT\b.*)$/im,tag+'\n$1');
+    } else {
+      text+='\n'+tag;
+    }
+  }
+  if(!hasFooter){
+    if(/^\s*PRINT\b/im.test(text)){
+      text=text.replace(/^(\s*PRINT\b.*)$/im,'$1\n<xpml></page></xpml><xpml><end/></xpml>');
+    } else {
+      text+='\nPRINT 1,1\n<xpml></page></xpml><xpml><end/></xpml>';
+    }
+  }
+  if(!/<xpml>\s*<end\s*\/>\s*<\/xpml>\s*$/i.test(text.trim())){
+    text=text.trimEnd()+'\n<xpml></page></xpml><xpml><end/></xpml>';
+  }
+  return text;
+}
+
+function isTT(font){if(!font)return false;return !/^[1-9]$/.test(String(font).trim())}
+const HR_DOTS=28, FONT_K=0.92; /* FONT_K: print me text preview se lamba aaye to badhayein */
+const CW={' ':278,':':333,'/':278,'.':278,',':278,'-':333,I:278,J:556,A:722,B:722,C:722,D:722,E:667,F:611,G:778,H:722,K:722,L:611,M:833,N:722,O:778,P:667,Q:778,R:722,S:667,T:611,U:722,V:667,W:944,X:667,Y:667,Z:611};
+function estTextSize(text,xm,ym,font){
+  const t=String(text==null?'':text).replace(/@1/g,today());
+  if(!isTT(font)){const f={1:[8,12],2:[12,20],3:[16,24]}[font]||[8,12];return {w:t.length*f[0]*xm/DPM,h:f[1]*ym/DPM}}
+  let u=0;for(const c of t){u+=CW[c]||(/\d/.test(c)?556:(c===c.toUpperCase()?667:556))}
+  const wpt=(String(font)==='0'&&xm>1)?xm:ym;
+  return {w:u/1000*0.82*FONT_K*wpt*25.4/72,h:ym*25.4/72};
+}
+function estQRModules(data,ecc){
+  const t=String(data||'');
+  const mode=/^\d*$/.test(t)?0:(/^[0-9A-Z $%*+\-.\/:]*$/.test(t)?1:2);
+  const C={L:[[41,77,127,187,255,322,370,461,552,652],[25,47,77,114,154,195,224,279,335,395],[17,32,53,78,106,134,154,192,230,271]],
+   M:[[34,63,101,149,202,255,293,365,432,513],[20,38,61,90,122,154,178,221,262,311],[14,26,42,62,84,106,122,152,180,213]],
+   Q:[[27,48,77,111,144,178,207,259,312,364],[16,29,47,67,87,108,125,157,189,221],[11,20,32,46,60,74,86,108,130,151]],
+   H:[[17,34,58,82,106,139,154,202,235,288],[10,20,35,50,64,84,93,122,143,174],[7,14,24,34,44,58,64,84,98,119]]};
+  const i=(C[ecc]||C.L)[mode].findIndex(c=>t.length<=c);
+  return i<0?57:21+i*4;
+}
+function estBarcodeDots(data,narrow){
+  const t=String(data||''); let sym=0,i=0,setC=false;
+  while(i<t.length){
+    const run=t.slice(i).match(/^\d*/)[0].length;
+    if(!setC&&run>=4&&run%2===0){if(i>0)sym++;setC=true}
+    if(setC&&run>=2){sym++;i+=2;continue}
+    if(setC){sym++;setC=false}
+    sym++;i++;
+  }
+  return (11*(sym+2)+13)*Math.max(1,Number(narrow)||2);
+}
+function hrDots(a){return Number(a.barcodeHuman)?HR_DOTS:0}
+/* content ke hisaab se asli size */
+function syncSize(a){
+  if(a.kind==='text'||a.kind==='date'){
+    const z=estTextSize(a.text,a.xscale||1,Number(a.sizeText)||8,a.font);
+    if((a.rot||0)%180){a.w=z.h;a.h=z.w}else{a.w=z.w;a.h=z.h}
+  }else if(a.kind==='qr'){
+    a.w=a.h=estQRModules(a.text,a.qrEcc)*a.qrCell/DPM;
+  }else if(a.kind==='barcode'){
+    const along=estBarcodeDots(a.text,a.barcodeNarrow)/DPM, across=(a.barcodeHeight+hrDots(a))/DPM;
+    if((a.barcodeRot||0)%180){a.w=along;a.h=across}else{a.w=across;a.h=along}
+  }
+}
+/* lamba text apne aap chhota karo */
+function autoFit(a){
+  if(!$('fitChk').checked||!(a.kind==='text'||a.kind==='date')||(a.rot||0)!==0)return;
+  const max=dims().h-a.x-1.5, z=estTextSize(a.text,a.xscale||1,Number(a.sizeText)||8,a.font);
+  if(max>3&&z.w>max){
+    const n=Math.max(3,Math.floor(Number(a.sizeText)*max/z.w*10)/10);
+    a.size=a.yscale=n;a.sizeText=String(n);a.geoDirty=true;
+  }
+}
+
+/* ---------- clamp canvas item inside label ---------- */
+function clampItem(a){
+  const {w:W,h:H}=dims();
+  a.w=Math.max(.5,a.w);
+  a.h=Math.max(.5,a.h);
+  a.x=Math.max(0,Math.min(a.x,H-a.w));
+  a.y=Math.max(0,Math.min(a.y,W-a.h));
+}
+
+/* ---------- auto size detection ---------- */
+function detectLabelMeta(code){
+  const out={w:null,h:null,gap:null,offset:null};
+  const ms=code.match(SIZE_RE);
+  if(ms){out.w=parseFloat(ms[1]);out.h=parseFloat(ms[2])}
+  const mg=code.match(GAP_RE);
+  if(mg){out.gap=parseFloat(mg[1]);out.offset=parseFloat(mg[2])}
+  return out;
+}
+function hasElementCommand(code){return /^\s*(TEXT|QRCODE|BARCODE|BOX|BAR)\b/im.test(code)}
+function looksComplete(code){return /\bSIZE\b/i.test(code)&&hasElementCommand(code)&&/\bPRINT\b/i.test(code)}
+
+function showDetectBadge(meta,autoParsed){
+  const b=$('detectBadge');
+  if(meta.w==null&&meta.h==null&&meta.gap==null){b.className='detect-badge';b.textContent='';return}
+  const parts=[];
+  if(meta.w!=null&&meta.h!=null) parts.push(`Label ${meta.w} × ${meta.h} mm`);
+  if(meta.gap!=null) parts.push(`gap ${meta.gap} mm, offset ${meta.offset} mm`);
+  b.textContent='📐 Detected from code: '+parts.join(' · ')+(autoParsed?' · auto-imported':' · press Import to load elements');
+  b.className='detect-badge show';
+}
+function detectOnly(){
+  const code=$('importCode').value;
+  const meta=detectLabelMeta(code);
+  if(meta.w!=null&&meta.h!=null){$('lw').value=meta.w;$('lh').value=meta.h}
+  if(meta.gap!=null){$('gap').value=meta.gap;$('gapoff').value=meta.offset}
+  if(meta.w!=null){stageSize();drawRulers()}
+  if(code===lastAutoParsed){showDetectBadge(meta,true);return}
+  showDetectBadge(meta,false);
+}
+function pasteDetected(){
+  const code=$('importCode').value;
+  const meta=detectLabelMeta(code);
+  if(meta.w!=null&&meta.h!=null){$('lw').value=meta.w;$('lh').value=meta.h}
+  if(meta.gap!=null){$('gap').value=meta.gap;$('gapoff').value=meta.offset}
+  if($('autoImportChk').checked && looksComplete(code)){
+    lastAutoParsed=code;
+    parseImport(code);
+    showDetectBadge(detectLabelMeta(code),true);
+    setStatus(`Auto-imported: ${importStats.text} TEXT, ${importStats.qr} QR, ${importStats.barcode} BARCODE, ${importStats.box} BOX, ${importStats.bar} BAR; ${importStats.other} other lines preserved.`);
+  } else {
+    if(meta.w!=null){stageSize();drawRulers()}
+    showDetectBadge(meta,false);
+  }
+}
+
+/* ---------- rulers ---------- */
+function stageSize(){const {w,h,s}=dims();const st=$('stage');st.style.width=(h*s)+'px';st.style.height=(w*s)+'px'}
+function setupCanvas(cv,cw,ch){
+  const dpr=window.devicePixelRatio||1;
+  cv.style.width=cw+'px';cv.style.height=ch+'px';
+  cv.width=Math.max(1,Math.round(cw*dpr));cv.height=Math.max(1,Math.round(ch*dpr));
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return c;
+}
+function drawH(cv,W,mmMax,sc){
+  const H=24,ctx=setupCanvas(cv,W,H);ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#f8fafc';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#8b98a6';ctx.fillStyle='#42505e';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(0,H-0.5);ctx.lineTo(W,H-0.5);ctx.stroke();
+  for(let mm=0;mm<=Math.floor(mmMax+1e-9);mm++){
+    const x=mm*sc; if(x>W+0.5)break;
+    const maj=mm%5===0, tk=maj?11:5;
+    ctx.beginPath();ctx.moveTo(x+0.5,H);ctx.lineTo(x+0.5,H-tk);ctx.stroke();
+    if(maj){ctx.font='9px Arial';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(String(mm),Math.min(W-12,x+2),2)}
+  }
+}
+function drawV(cv,H,mmMax,sc){
+  const W=38,ctx=setupCanvas(cv,W,H);ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#f8fafc';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#8b98a6';ctx.fillStyle='#42505e';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(W-0.5,0);ctx.lineTo(W-0.5,H);ctx.stroke();
+  for(let mm=0;mm<=Math.floor(mmMax+1e-9);mm++){
+    const y=mm*sc; if(y>H+0.5)break;
+    const maj=mm%5===0, tk=maj?11:5;
+    ctx.beginPath();ctx.moveTo(W,y+0.5);ctx.lineTo(W-tk,y+0.5);ctx.stroke();
+    if(maj){ctx.font='9px Arial';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(String(mm),2,Math.min(H-10,y+1))}
+  }
+}
+function drawRulers(){const {w,h,s}=dims();drawH($('hRuler'),h*s,h,s);drawV($('vRuler'),w*s,w,s)}
+
+/* physical bbox -> canvas bbox (mm) */
+function physicalBoxToCanvas(X,Y,wD,hD,rot,d,W){
+  rot=((Number(rot)||0)%360+360)%360;
+  let x0,y0,wp,hp;
+  if(rot===0){x0=X;y0=Y;wp=wD;hp=hD}
+  else if(rot===90){x0=X-hD;y0=Y;wp=hD;hp=wD}
+  else if(rot===180){x0=X-wD;y0=Y-hD;wp=wD;hp=hD}
+  else {x0=X;y0=Y-wD;wp=hD;hp=wD}
+  return {x:y0/d,y:W-(x0+wp)/d,w:hp/d,h:wp/d};
+}
+
+/* canvas bbox (mm) -> physical bbox & anchor (dots), universal inverse */
+function canvasBoxToPhysical(a,d,W){
+  const x0mm=W-a.y-a.h;
+  const y0mm=a.x;
+  const wpmm=a.h;
+  const hpmm=a.w;
+  return {x0:x0mm*d,y0:y0mm*d,wp:wpmm*d,hp:hpmm*d};
+}
+function anchorFromBox(bb,rot){
+  rot=((Number(rot)||0)%360+360)%360;
+  if(rot===0) return {X:bb.x0,Y:bb.y0};
+  if(rot===90) return {X:bb.x0+bb.wp,Y:bb.y0};
+  if(rot===180) return {X:bb.x0+bb.wp,Y:bb.y0+bb.hp};
+  return {X:bb.x0,Y:bb.y0+bb.hp};
+}
+
+/* ---------- TSPL generation ---------- */
+function buildCommand(a){
+  const d=DPM,W=Number($('lw').value)||50;
+  const bb=canvasBoxToPhysical(a,d,W);
+
+  if(a.kind==='text'||a.kind==='date'){
+    let X,Y;
+    const tspRot=((Number(a.rot)||0)+90)%360;
+    if(a.sourceLineIndex!=null&&!a.geoDirty&&a.origX!=null&&!offCanvasItems.has(a.id)){X=a.origX;Y=a.origY}
+    else {const p=anchorFromBox(bb,tspRot);X=p.X;Y=p.Y}
+    X=Math.max(0,Math.round(X));Y=Math.max(0,Math.round(Y));
+    const xs=(a.xscale!=null?a.xscale:1);
+    const ys=(a.sizeText!=null?a.sizeText:(a.size!=null?a.size:8));
+    return `TEXT ${X},${Y},"${a.font||'ROMAN.TTF'}",${tspRot},${xs},${ys},"${esc(previewText(a))}"`;
+  }
+
+  if(a.kind==='qr'){
+    const modules=estQRModules(a.text,a.qrEcc);
+    const cell=a.qrCell||4;
+    const Ldots=cell*modules;
+    const Lmm=Ldots/d;
+    let X,Y;
+    if(a.sourceLineIndex!=null&&!a.geoDirty&&a.origX!=null&&!offCanvasItems.has(a.id)){X=a.origX;Y=a.origY}
+    else {
+      const rot=(a.qrRot!=null?a.qrRot:180);
+      const tmp={x0:bb.x0,y0:bb.y0,wp:Ldots,hp:Ldots};
+      const p=anchorFromBox(tmp,rot);X=p.X;Y=p.Y;
+    }
+    X=Math.max(0,Math.round(X));Y=Math.max(0,Math.round(Y));
+    const parts=(a.qrRestParts?a.qrRestParts.slice():['A','180','M2','S7']);
+    while(parts.length<2) parts.push('0');
+    parts[1]=String(a.qrRot!=null?a.qrRot:180);
+    return `QRCODE ${X},${Y},${a.qrEcc||'L'},${cell},${parts.join(',')},"${esc(a.text)}"`;
+  }
+
+  if(a.kind==='barcode'){
+    const rot=((Number(a.barcodeRot)||0)%360+360)%360;
+    let X,Y;
+    if(a.sourceLineIndex!=null&&!a.geoDirty&&a.origX!=null&&!offCanvasItems.has(a.id)){X=a.origX;Y=a.origY}
+    else {const p=anchorFromBox(bb,rot);X=p.X;Y=p.Y}
+    X=Math.max(0,Math.round(X));Y=Math.max(0,Math.round(Y));
+    let hDots;
+    if(a.sourceLineIndex!=null&&!a.geoDirty&&a.barcodeHeight!=null&&!offCanvasItems.has(a.id)) hDots=a.barcodeHeight;
+    else hDots=a.barcodeHeight;
+    if(hDots<8) hDots=8;
+    return `BARCODE ${X},${Y},"${a.barcodeType||'128'}",${Math.round(hDots)},${a.barcodeHuman!=null?a.barcodeHuman:1},${rot},${a.barcodeNarrow!=null?a.barcodeNarrow:2},${a.barcodeWide!=null?a.barcodeWide:2},"${esc(a.text)}"`;
+  }
+
+  if(a.kind==='box'){
+    let X1,Y1,X2,Y2;
+    if(a.sourceLineIndex!=null&&!a.geoDirty&&a.origBox&&!offCanvasItems.has(a.id)){({X1,Y1,X2,Y2}=a.origBox)}
+    else {
+      X1=Math.round(bb.x0);Y1=Math.round(bb.y0);
+      X2=Math.round(bb.x0+bb.wp);Y2=Math.round(bb.y0+bb.hp);
+    }
+    return `BOX ${Math.max(0,X1)},${Math.max(0,Y1)},${Math.max(0,X2)},${Math.max(0,Y2)},${a.thickness||1}`;
+  }
+
+  if(a.kind==='bar'||a.kind==='line'){
+    let X,Y,bw,bh;
+    if(a.sourceLineIndex!=null&&!a.geoDirty&&a.origBar&&!offCanvasItems.has(a.id)){({X,Y,bw,bh}=a.origBar)}
+    else {
+      X=Math.round(bb.x0);Y=Math.round(bb.y0);
+      bw=Math.round(bb.wp);bh=Math.round(bb.hp);
+    }
+    return `BAR ${Math.max(0,X)},${Math.max(0,Y)},${Math.max(1,bw)},${Math.max(1,bh)}`;
+  }
+  return '';
+}
+
+function generate(){
+  const {w,h}=dims();const d=DPM;
+  if(originalCode){
+    const lines=originalCode.split(/\r?\n/);
+    const map=new Map();items.forEach(a=>{if(a.sourceLineIndex!=null) map.set(a.sourceLineIndex,a)});
+    const out=[];
+    for(let i=0;i<lines.length;i++){
+      const l=lines[i],t=l.trim();
+      const sm=l.match(/^(.*?)\bSIZE\b\s+[\d.]+\s*(?:mm)?\s*,\s*[\d.]+\s*(?:mm)?(.*)$/i);
+      if(sm){out.push(sm[1]+`SIZE ${w} mm, ${h} mm`+sm[2]);continue}
+      const gm=l.match(/^(.*?)\bGAP\b\s+[\d.]+\s*(?:mm)?\s*,\s*[\d.]+\s*(?:mm)?(.*)$/i);
+      if(gm){out.push(gm[1]+`GAP ${$('gap').value||0} mm, ${$('gapoff').value||0} mm`+gm[2]);continue}
+      if(parsedLineIndexes.has(i)){const a=map.get(i);if(a) out.push(buildCommand(a));continue}
+      out.push(l);
+    }
+    const added=items.filter(a=>a.sourceLineIndex==null).map(buildCommand);
+    if(added.length){let at=out.findIndex(l=>/^\s*PRINT\b/i.test(l));if(at<0)at=out.length;out.splice(at,0,...added)}
+    $('outCode').value=finish(out.join('\n'),h);
+    checkWarnings();
+    return;
+  }
+  const pitch=xpmlPitch(h);
+  const out=[
+    `<xpml><page quantity='0' pitch='${pitch}'></xpml>`,
+    `SIZE ${w} mm, ${h} mm`,
+    `GAP ${$('gap').value||0} mm, ${$('gapoff').value||0} mm`,
+    'DIRECTION 0,0','REFERENCE 0,0','OFFSET 0 mm',
+    'SET PEEL OFF','SET CUTTER OFF','SET PARTIAL_CUTTER OFF',
+    `<xpml></page></xpml><xpml><page quantity='1' pitch='${pitch}'></xpml>`,
+    'SET TEAR ON','CLS'
+  ];
+  items.forEach(a=>out.push(buildCommand(a)));
+  out.push('PRINT 1,1');
+  out.push('<xpml></page></xpml><xpml><end/></xpml>');
+  $('outCode').value=finish(out.join('\n'),h);
+  checkWarnings();
+}
+
+function finish(code,h){
+  return ensureXpml(code,h).replace(/(<page\s+quantity=['"]0['"][^>]*><\/xpml>)\r?\n/,'$1').trim();
+}
+function checkWarnings(){
+  const {w:W,h:H}=dims();
+  const wb=$('warnBadge');
+  const msgs=[];
+  if(offCanvasItems.size>0){
+    msgs.push(`⚠️ ${offCanvasItems.size} off-canvas / ghost element detected (negative X/Y ya label ke bahar tha). Ye print me overlap/cut kar sakta hai.`);
+  }
+  const over=items.find(a=>a.x+a.w>H+0.3||a.y+a.h>W+0.3);
+  if(over) msgs.push(`⚠️ ${over.kind.toUpperCase()} label ke bahar ja raha hai, print me katega. Use andar khiskayein ya chhota karein.`);
+  if(!msgs.length){wb.className='warn-badge';wb.innerHTML='';return}
+  wb.innerHTML=msgs.map(m=>`<div style="margin-bottom:4px">${m}</div>`).join('')+
+    (offCanvasItems.size>0?`<button id="removeGhostBtn">Remove off-canvas</button>`:'');
+  wb.className='warn-badge show';
+  const rgb=$('removeGhostBtn');
+  if(rgb) rgb.onclick=()=>{
+    items=items.filter(a=>!offCanvasItems.has(a.id));
+    offCanvasItems=new Set();
+    selected=null;
+    render();showProps();
+  };
+}
+
+function render(){
+  stageSize();drawRulers();
+  const st=$('stage');st.innerHTML='';
+  const {s}=dims();
+  items.forEach(a=>{
+    autoFit(a);syncSize(a);
+    const el=document.createElement('div');
+    el.className='element'+(selected&&a.id===selected.id?' selected':'');
+    el.dataset.id=a.id;
+    el.style.left=(a.x*s)+'px';el.style.top=(a.y*s)+'px';
+    el.style.width=(a.w*s)+'px';el.style.height=(a.h*s)+'px';el.style.padding='0';el.style.borderWidth='0';
+    el.style.outline=(selected&&a.id===selected.id)?'1px dashed #0878d1':'none';
+
+    if(a.kind==='qr'){
+      el.classList.add('qrbox');el.textContent='▦ QR';el.style.fontSize='11px';
+    } else if(a.kind==='barcode'){
+      el.classList.add('barbox');
+      const deg=(((Number(a.barcodeRot)||0)%180)===0)?'0deg':'90deg';
+      const bars=document.createElement('div'),hr=hrDots(a)/DPM*s,across=(a.barcodeRot||0)%180;
+      el.style.background='transparent';
+      bars.style.cssText=`width:${across?a.w*s:a.w*s-hr}px;height:${across?a.h*s-hr:a.h*s}px;background:repeating-linear-gradient(${across?'90deg':'0deg'},#111 0 2px,#fff 2px 4px)`;
+      el.appendChild(bars);
+      if(hr&&across){const t=document.createElement('div');t.textContent=a.text;t.style.cssText=`font:${hr*.9}px monospace;line-height:${hr}px`;el.appendChild(t)}
+    } else if(a.kind==='box'){
+      el.style.border=`${Math.max(1,Math.round((a.thickness||1)/2))}px solid #111`;
+      el.style.background='transparent';
+    } else if(a.kind==='bar'||a.kind==='line'){
+      el.style.background='#111';
+    } else {
+      el.textContent=previewText(a);
+      const tt=isTT(a.font);
+      el.style.fontFamily=tt?'"Arial Narrow","Roboto Condensed",Arial':'monospace';el.style.lineHeight='1';el.style.width='max-content';
+      el.style.fontSize=((Number(a.sizeText)||8)*25.4/72*s)+'px';if(!tt)el.style.fontSize=(a.h*s)+'px';
+      el.style.fontWeight=a.bold?'bold':'normal';
+      el.style.color='#111';
+    }
+
+    /* visual rotation ONLY for text/date; QR/barcode/box/bar stay axis-aligned */
+    if(a.kind==='text'||a.kind==='date'){
+      el.style.transformOrigin='top left';
+      el.dataset.len=((a.rot||0)%180?a.h:a.w)*s;el.dataset.rot=a.rot||0;
+    } else {
+      el.style.transform='none';
+    }
+
+    if(selected&&a.id===selected.id){const h=document.createElement('i');h.className='resize';el.appendChild(h)}
+    el.addEventListener('pointerdown',e=>{
+      e.stopPropagation();
+      const isR=e.target.classList.contains('resize');
+      selected=a;
+      if(isR) resize={id:a.id,x:e.clientX,y:e.clientY,w:a.w,h:a.h};
+      else drag={id:a.id,x:e.clientX,y:e.clientY,ox:a.x,oy:a.y};
+      render();showProps();e.preventDefault();
+    });
+    st.appendChild(el);
+    if(el.dataset.len&&el.offsetWidth){
+      const r=Number(el.dataset.rot),k=el.dataset.len/el.offsetWidth,H=a.h*s,Wd=a.w*s;
+      const tr={0:'',90:`translateX(${Wd}px) `,180:`translate(${Wd}px,${H}px) `,270:`translateY(${H}px) `}[r]||'';
+      el.style.transform=tr+`rotate(${r}deg) scaleX(${k})`;
+    }
+  });
+  generate();
+}
+
+function showProps(){
+  const a=selected;
+  $('props').classList.toggle('hidden',!a);
+  $('emptyProps').classList.toggle('hidden',!!a);
+  if(!a) return;
+  $('ptext').value=(a.text!=null?a.text:'');
+  $('px').value=(+a.x).toFixed(1);$('py').value=(+a.y).toFixed(1);
+  $('pw').value=(+a.w).toFixed(1);$('ph').value=(+a.h).toFixed(1);
+  $('pfont').value=a.font||'ROMAN.TTF';
+  $('psize').value=(a.sizeText!=null?a.sizeText:a.size);
+  $('pbold').value=a.bold?'1':'0';
+  const rotVal=(a.kind==='barcode')?(a.barcodeRot||0):(a.kind==='qr')?(a.qrRot!=null?a.qrRot:180):(a.rot||0);
+  $('prot').value=rotVal;
+  $('ptype').value=a.kind;
+}
+function select(id){selected=items.find(a=>a.id===id)||null;render();showProps()}
+
+function add(kind,x=3,y=3){
+  x=Math.max(0,Number(x)||0);y=Math.max(0,Number(y)||0);
+  const d=DPM;
+  const base={id:nextId++,kind,x,y,font:'ROMAN.TTF',size:8,sizeText:'8',xscale:1,yscale:8,bold:true,rot:0,
+    sourceLineIndex:null,originalLine:null,geoDirty:true,origX:null,origY:null};
+  if(kind==='text'||kind==='date'){
+    base.text=(kind==='date'?'DATE: @1':'NEW TEXT');
+    const sz=estTextSize(base.text,1,8,'ROMAN.TTF');base.w=sz.w;base.h=sz.h;
+  } else if(kind==='qr'){
+    const cell=Math.max(1,Math.round(9*d/29)), side=cell*29/d;
+    Object.assign(base,{w:side,h:side,text:'001510367X0020APA012401225@66',qrEcc:'L',qrCell:cell,qrRestParts:['A','180','M2','S7'],qrRot:180,qrCellDirty:false});
+    base.rot=90;
+  } else if(kind==='barcode'){
+    const data='1234567890',hD=Math.round(9*d);
+    Object.assign(base,{w:18,h:hD/d,text:data,barcodeType:'128',barcodeHeight:hD,barcodeHuman:1,barcodeRot:90,barcodeNarrow:2,barcodeWide:2});
+    base.rot=0;
+  } else if(kind==='box'){
+    base.w=18;base.h=10;base.text='';base.thickness=1;
+  } else if(kind==='line'){
+    base.w=18;base.h=1;base.text='';
+  }
+  clampItem(base);
+  items.push(base);select(base.id);
+}
+function del(){if(selected){items=items.filter(a=>a.id!==selected.id);selected=null;render();showProps()}}
+
+function applyResize(a){
+  const d=DPM;
+  if(a.kind==='qr') a.qrCell=Math.max(1,Math.min(10,Math.round(Math.max(a.w,a.h)*d/estQRModules(a.text,a.qrEcc))));
+  if(a.kind==='barcode') a.barcodeHeight=Math.max(8,Math.round(((a.barcodeRot||0)%180?a.h:a.w)*d)-hrDots(a));
+}
+function bindProps(){
+  $('ptext').addEventListener('input',()=>{if(!selected)return;selected.text=$('ptext').value;selected.geoDirty=true;render()});
+  for(const [id,key] of [['px','x'],['py','y'],['pw','w'],['ph','h']]){
+    $(id).addEventListener('input',()=>{
+      if(!selected)return;const v=parseFloat($(id).value);if(!isFinite(v))return;
+      selected[key]=v;selected.geoDirty=true;
+      if(key==='w'||key==='h'){if(selected.kind==='qr')selected.w=selected.h=v;applyResize(selected)}
+      clampItem(selected);
+      render();showProps();
+    });
+  }
+  $('pfont').addEventListener('input',()=>{if(!selected)return;selected.font=$('pfont').value;selected.geoDirty=true;render()});
+
+  $('psize').addEventListener('input',()=>{
+    if(!selected)return;
+    const raw=$('psize').value.trim();
+    if(!/^\d*\.?\d+$/.test(raw))return;
+    const n=parseFloat(raw);if(!isFinite(n)||n<=0)return;
+    const oldH=selected.h||8;
+    selected.size=n;selected.sizeText=raw;selected.yscale=n;selected.geoDirty=true;
+    if(selected.kind==='text'||selected.kind==='date'){
+      const newH=Math.max(1,n*0.35);
+      const ratio=newH/oldH;
+      selected.h=newH;
+      selected.w=Math.max(2,(selected.w||10)*ratio);
+      clampItem(selected);
+    }
+    render();showProps();
+  });
+
+  $('pbold').addEventListener('input',()=>{if(!selected)return;selected.bold=($('pbold').value==='1');selected.geoDirty=true;render()});
+
+  $('prot').addEventListener('input',()=>{
+    if(!selected)return;
+    const v=Number($('prot').value)||0;
+    if(selected.kind==='barcode'){
+      const oldB=((Number(selected.barcodeRot)||0)%360+360)%360;
+      if((oldB%180)!==(v%180)){
+        const cx=selected.x+selected.w/2, cy=selected.y+selected.h/2;
+        const t=selected.w; selected.w=selected.h; selected.h=t;
+        selected.x=cx-selected.w/2; selected.y=cy-selected.h/2;
+      }
+      selected.barcodeRot=v;
+    } else if(selected.kind==='qr'){
+      selected.qrRot=v;
+    } else {
+      const oldR=((Number(selected.rot)||0)%360+360)%360;
+      if((oldR%180)!==(v%180)){
+        const cx=selected.x+selected.w/2, cy=selected.y+selected.h/2;
+        const t=selected.w; selected.w=selected.h; selected.h=t;
+        selected.x=cx-selected.w/2; selected.y=cy-selected.h/2;
+      }
+      selected.rot=v;
+    }
+    selected.geoDirty=true;
+    clampItem(selected);
+    render();showProps();
+  });
+}
+
+/* ---------- import ---------- */
+function parseImport(code){
+  items=[];nextId=1;selected=null;parsedLineIndexes=new Set();offCanvasItems=new Set();
+  importStats={text:0,qr:0,barcode:0,box:0,bar:0,other:0};
+
+  const meta=detectLabelMeta(code);
+  if(meta.w!=null&&meta.h!=null){$('lw').value=meta.w;$('lh').value=meta.h}
+  if(meta.gap!=null){$('gap').value=meta.gap;$('gapoff').value=meta.offset}
+
+  const W=Number($('lw').value)||50;
+  const H=Number($('lh').value)||30;
+  code=ensureXpml(code,H);
+  originalCode=code;
+
+  const d=DPM;
+  const lines=code.split(/\r?\n/);
+
+  function register(item,wasOff){
+    if(wasOff){
+      offCanvasItems.add(item.id);
+      item.geoDirty=true; // force safe clamped export
+    }
+    clampItem(item);
+    items.push(item);
+  }
+
+  lines.forEach((line,idx)=>{
+    const t=line.trim();if(!t){importStats.other++;return}
+
+    let mt=t.match(TEXT_RE);
+    if(mt){
+      const X=parseFloat(mt[1]),Y=parseFloat(mt[2]);
+      const font=mt[3]||mt[4]||'ROMAN.TTF';
+      const rot=parseFloat(mt[5])||0;
+      const xs=parseFloat(mt[6])||1;
+      const ysRaw=mt[7]||'8';const ys=parseFloat(ysRaw)||8;
+      const text=unesc(mt[8]);
+      const sz=estTextSize(text,xs,ys,font);
+      const bb=physicalBoxToCanvas(X,Y,sz.w*d,sz.h*d,rot,d,W);
+      const wasOff=(X<0||Y<0||bb.x+bb.w<-0.5||bb.y+bb.h<-0.5||bb.x>H+0.5||bb.y>W+0.5);
+      const item={id:nextId++,kind:/DATE/i.test(text)?'date':'text',
+        x:bb.x,y:bb.y,w:sz.w,h:sz.h,text,font,size:ys,sizeText:ysRaw,xscale:xs,yscale:ys,
+        bold:xs>1,rot:(rot+270)%360,
+        sourceLineIndex:idx,originalLine:line,geoDirty:false,origX:X,origY:Y};
+      register(item,wasOff);
+      parsedLineIndexes.add(idx);importStats.text++;return;
+    }
+
+    let mq=t.match(QR_RE);
+    if(mq){
+      const X=parseFloat(mq[1]),Y=parseFloat(mq[2]);
+      const ecc=(mq[3]||'L').trim();
+      const cell=parseFloat(mq[4])||1;
+      const rest=(mq[5]||'').trim();
+      const data=unesc(mq[6]);
+      const parts=rest.split(',').map(s=>s.trim()).filter(Boolean);
+      let rot=0;if(parts.length>1){const r=parseInt(parts[1],10);if(isFinite(r))rot=r}
+      const modules=estQRModules(data,ecc);
+      const Ldots=cell*modules;
+      const bb=physicalBoxToCanvas(X,Y,Ldots,Ldots,rot,d,W);
+      const wasOff=(X<0||Y<0||bb.x+bb.w<-0.5||bb.y+bb.h<-0.5||bb.x>H+0.5||bb.y>W+0.5);
+      const item={id:nextId++,kind:'qr',x:bb.x,y:bb.y,w:bb.w,h:bb.h,
+        text:data,font:'ROMAN.TTF',size:8,sizeText:'8',xscale:1,yscale:8,bold:true,
+        rot:(rot+270)%360,qrEcc:ecc,qrCell:cell,
+        qrRestParts:(parts.length?parts:['A','180','M2','S7']),
+        qrRot:rot,qrCellDirty:false,
+        sourceLineIndex:idx,originalLine:line,geoDirty:false,origX:X,origY:Y};
+      register(item,wasOff);
+      parsedLineIndexes.add(idx);importStats.qr++;return;
+    }
+
+    let mb=t.match(BARCODE_RE);
+    if(mb){
+      const X=parseFloat(mb[1]),Y=parseFloat(mb[2]);
+      const type=mb[3]||mb[4]||'128';
+      const height=parseFloat(mb[5])||72;
+      const human=parseInt(mb[6],10)||0;
+      const rot=parseInt(mb[7],10)||0;
+      const narrow=parseFloat(mb[8])||2;
+      const wide=parseFloat(mb[9])||2;
+      const data=unesc(mb[10]);
+      const physW=estBarcodeDots(data,narrow);
+      const bb=physicalBoxToCanvas(X,Y,physW,height+(human?HR_DOTS:0),rot,d,W);
+      const wasOff=(X<0||Y<0||bb.x+bb.w<-0.5||bb.y+bb.h<-0.5||bb.x>H+0.5||bb.y>W+0.5);
+      const item={id:nextId++,kind:'barcode',x:bb.x,y:bb.y,w:bb.w,h:bb.h,
+        text:data,font:'0',size:8,sizeText:'8',xscale:1,yscale:8,bold:true,rot:0,
+        barcodeType:type,barcodeHeight:height,barcodeHuman:human,barcodeRot:rot,
+        barcodeNarrow:narrow,barcodeWide:wide,
+        sourceLineIndex:idx,originalLine:line,geoDirty:false,origX:X,origY:Y};
+      register(item,wasOff);
+      parsedLineIndexes.add(idx);importStats.barcode++;return;
+    }
+
+    let mbox=t.match(BOX_RE);
+    if(mbox){
+      const X1=parseFloat(mbox[1]),Y1=parseFloat(mbox[2]);
+      const X2=parseFloat(mbox[3]),Y2=parseFloat(mbox[4]);
+      const thick=parseFloat(mbox[5])||1;
+      const xMin=Math.min(X1,X2)/d, xMax=Math.max(X1,X2)/d;
+      const yMin=Math.min(Y1,Y2)/d, yMax=Math.max(Y1,Y2)/d;
+      const bb={x:yMin,y:W-xMax,w:(yMax-yMin),h:(xMax-xMin)};
+      const wasOff=(Math.min(X1,X2)<0||Math.min(Y1,Y2)<0||bb.x+bb.w<-0.5||bb.y+bb.h<-0.5||bb.x>H+0.5||bb.y>W+0.5);
+      const item={id:nextId++,kind:'box',
+        x:bb.x,y:bb.y,w:bb.w,h:bb.h,
+        text:'',font:'0',size:8,sizeText:'8',bold:false,rot:0,thickness:thick,
+        sourceLineIndex:idx,originalLine:line,geoDirty:false,origBox:{X1,Y1,X2,Y2}};
+      register(item,wasOff);
+      parsedLineIndexes.add(idx);importStats.box++;return;
+    }
+
+    let mbar=t.match(BAR_RE);
+    if(mbar){
+      const X=parseFloat(mbar[1]),Y=parseFloat(mbar[2]);
+      const bw=parseFloat(mbar[3]),bh=parseFloat(mbar[4]);
+      const bb={x:Y/d,y:W-(X+bw)/d,w:bh/d,h:bw/d};
+      const wasOff=(X<0||Y<0||bb.x+bb.w<-0.5||bb.y+bb.h<-0.5||bb.x>H+0.5||bb.y>W+0.5);
+      const item={id:nextId++,kind:'bar',
+        x:bb.x,y:bb.y,w:bb.w,h:bb.h,
+        text:'',font:'0',size:8,sizeText:'8',bold:false,rot:0,
+        sourceLineIndex:idx,originalLine:line,geoDirty:false,origBar:{X,Y,bw,bh}};
+      register(item,wasOff);
+      parsedLineIndexes.add(idx);importStats.bar++;return;
+    }
+
+    importStats.other++;
+  });
+  select(items[0]?items[0].id:null);
+  checkWarnings();
+}
+
+/* ---------- pointer drag/resize ---------- */
+document.addEventListener('pointermove',e=>{
+  if(drag){
+    const a=items.find(x=>x.id===drag.id);if(!a)return;
+    const sc=dims().s;
+    a.x=drag.ox+(e.clientX-drag.x)/sc;
+    a.y=drag.oy+(e.clientY-drag.y)/sc;
+    clampItem(a);
+    a.geoDirty=true;
+    const el=document.querySelector('#stage .element[data-id="'+a.id+'"]');
+    if(el){el.style.left=a.x*sc+'px';el.style.top=a.y*sc+'px'}
+    showProps();generate();
+  }
+  if(resize){
+    const a=items.find(x=>x.id===resize.id);if(!a)return;
+    const sc=dims().s;
+    a.w=resize.w+(e.clientX-resize.x)/sc;
+    a.h=resize.h+(e.clientY-resize.y)/sc;
+    clampItem(a);
+    a.geoDirty=true;
+    if(a.kind==='qr') a.w=a.h=Math.max(a.w,a.h);
+    applyResize(a);
+    const el=document.querySelector('#stage .element[data-id="'+a.id+'"]');
+    if(el){el.style.width=Math.max(8,a.w*sc)+'px';el.style.height=Math.max(6,a.h*sc)+'px'}
+    showProps();generate();
+  }
+});
+document.addEventListener('pointerup',()=>{
+  if(drag||resize){drag=null;resize=null;render();showProps();generate()}
+});
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown',e=>{
+  const t=e.target||{};const tag=(t.tagName||'').toLowerCase();
+  if(tag==='input'||tag==='textarea'||tag==='select'||t.isContentEditable)return;
+  if(!selected)return;
+  const step=e.shiftKey?1:0.2;
+  let moved=true;
+  if(e.key==='ArrowLeft') selected.x-=step;
+  else if(e.key==='ArrowRight') selected.x+=step;
+  else if(e.key==='ArrowUp') selected.y-=step;
+  else if(e.key==='ArrowDown') selected.y+=step;
+  else if(e.key==='Delete'){e.preventDefault();del();return}
+  else moved=false;
+  if(moved){
+    clampItem(selected);
+    selected.geoDirty=true;
+    e.preventDefault();render();showProps();generate();
+  }
+});
+
+$('stage').addEventListener('pointerdown',()=>{selected=null;render();showProps()});
+
+/* ---------- import box ---------- */
+$('importBtn').onclick=()=>{
+  const code=$('importCode').value;
+  lastAutoParsed=code;
+  parseImport(code);
+  showDetectBadge(detectLabelMeta(code),true);
+  setStatus(`Import: ${importStats.text} TEXT, ${importStats.qr} QR, ${importStats.barcode} BARCODE, ${importStats.box} BOX, ${importStats.bar} BAR; ${importStats.other} other lines preserved.`);
+};
+$('sampleBtn').onclick=()=>{
+  $('importCode').value=sample;
+  lastAutoParsed=sample;
+  parseImport(sample);
+  showDetectBadge(detectLabelMeta(sample),true);
+  setStatus('Sample TSPL loaded.');
+};
+$('importCode').addEventListener('input',()=>{clearTimeout(detectTimer);detectTimer=setTimeout(detectOnly,350)});
+$('importCode').addEventListener('paste',()=>{clearTimeout(detectTimer);detectTimer=setTimeout(pasteDetected,50)});
+
+/* ---------- palette / buttons ---------- */
+document.querySelectorAll('.tool').forEach(t=>t.addEventListener('dragstart',e=>e.dataTransfer.setData('kind',t.dataset.kind)));
+$('stage').addEventListener('dragover',e=>e.preventDefault());
+$('stage').addEventListener('drop',e=>{
+  e.preventDefault();
+  const r=$('stage').getBoundingClientRect(),s=dims().s;
+  add(e.dataTransfer.getData('kind'),(e.clientX-r.left)/s,(e.clientY-r.top)/s);
+});
+
+$('addText').onclick=()=>add('text');
+$('addQr').onclick=()=>add('qr');
+$('addDate').onclick=()=>add('date');
+$('deleteBtn').onclick=del;$('deleteBtn2').onclick=del;
+
+$('duplicateBtn').onclick=()=>{
+  if(!selected)return;
+  const c=Object.assign({},selected,{id:nextId++,x:selected.x+2,y:selected.y+2,sourceLineIndex:null,originalLine:null,origX:null,origY:null,origBox:null,origBar:null,geoDirty:true});
+  if(selected.qrRestParts) c.qrRestParts=selected.qrRestParts.slice();
+  clampItem(c);
+  items.push(c);select(c.id);
+};
+$('newBtn').onclick=()=>{
+  items=[];selected=null;originalCode='';parsedLineIndexes=new Set();offCanvasItems=new Set();lastAutoParsed='';
+  render();showProps();
+  showDetectBadge({w:null,h:null,gap:null,offset:null},false);
+  setStatus('Blank label ready. XPML wrapper auto-added on export.');
+};
+
+function onLabelChange(){if(originalCode) items.forEach(a=>{if(a.sourceLineIndex!=null) a.geoDirty=true});items.forEach(clampItem);render()}
+$('lw').oninput=$('lh').oninput=onLabelChange;
+$('gap').oninput=$('gapoff').oninput=()=>render();
+$('zoom').onchange=()=>render();
+
+function exportFile(){
+  generate();
+  const blob=new Blob([$('outCode').value.replace(/\r?\n/g,'\r\n')],{type:'text/plain'});
+  const a=document.createElement('a'),u=URL.createObjectURL(blob);
+  a.href=u;a.download='TSC_Label.prn';a.click();URL.revokeObjectURL(u);
+}
+$('exportBtn').onclick=exportFile;$('exportBtn2').onclick=exportFile;
+
+$('fitChk').onchange=()=>render();
+$('copyBtn').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('outCode').value);setStatus('TSPL copied.')}
+  catch(e){$('outCode').select();document.execCommand('copy');setStatus('Code selected; Ctrl+C dabayein.')}
+};
+
+bindProps();
+$('importCode').value=sample;
+lastAutoParsed=sample;
+parseImport(sample);
+showDetectBadge(detectLabelMeta(sample),true);
+setStatus('V3.9 ready. Ghost warning + XPML wrapper + universal bbox inverse.');
+</script></body></html>
