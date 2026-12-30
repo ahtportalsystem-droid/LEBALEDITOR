@@ -32,7 +32,13 @@ button{border:0;border-radius:7px;padding:9px 11px;background:var(--blue);color:
 hr{border:0;border-top:1px solid var(--line);margin:13px 0}.hidden{display:none!important}
 @media(max-width:1050px){main{grid-template-columns:220px 1fr}.right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px}}
 @media(max-width:700px){main{grid-template-columns:1fr}.right{display:block}.stage-wrap{min-height:380px}}
-</style></head>
+</style>
+<!-- AHT INSTALLATION ONLY -->
+<link rel="manifest" href="./aht-manifest.webmanifest">
+<link rel="icon" type="image/png" href="./aht-icon-192.png">
+<link rel="apple-touch-icon" href="./aht-icon-192.png">
+<!-- END AHT INSTALLATION ONLY -->
+</head>
 <body>
 <header><div><h1>TSC Label Studio V3.9</h1><small>Ghost fix · Auto XPML · Auto size detect · BOX/BAR · Rulers · Arrow keys · Decimal font · Date preview</small></div><div class="btnrow"><button class="secondary" id="newBtn">New label</button><button id="exportBtn">Download TSPL .PRN</button></div></header>
 <main>
@@ -908,4 +914,8 @@ lastAutoParsed=sample;
 parseImport(sample);
 showDetectBadge(detectLabelMeta(sample),true);
 setStatus('V3.9 ready. Ghost warning + XPML wrapper + universal bbox inverse.');
-</script></body></html>
+</script>
+<!-- AHT INSTALLATION ONLY -->
+<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./aht-sw.js").then(r=>r.update()).catch(e=>console.warn("AHT install service worker:",e)));}</script>
+<!-- END AHT INSTALLATION ONLY -->
+</body></html>
